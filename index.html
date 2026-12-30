@@ -1,0 +1,573 @@
+<title>Cringeometer</title>
+<meta name="claude:search" content="A tool that scores a pasted LinkedIn post draft for cringe, 0 to 100, by matching it against common LinkedIn-cringe patterns: humble brags, fake Uber-driver parables, hustle-culture slogans, engagement bait, buzzword soup, and broetry formatting. Shows a gauge-style score, a category breakdown, and the exact flagged phrases highlighted in the text, styled like a retro measurement-instrument panel.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* ---- Layout concept: a retro diagnostic-instrument console (Geiger counter / VU meter) reading "cringe levels" off a pasted post ---- */
+:root{
+  --bg:#0b0d12;
+  --panel:#14171f;
+  --panel-2:#1b2029;
+  --fg:#eef1f6;
+  --muted:#8b93a7;
+  --border:#262b38;
+  --accent:#ff3d81;
+  --accent-dim:#5c1835;
+  --safe:#2dd4a7;
+  --warn:#ffb020;
+  --danger:#ff4d6d;
+  --font-display:'Space Grotesk',sans-serif;
+  --font-body:'Inter',sans-serif;
+  --font-mono:'JetBrains Mono',monospace;
+  color-scheme:dark;
+}
+@media (prefers-color-scheme: light){
+  :root:not([data-theme="dark"]){
+    --bg:#eef0f4;
+    --panel:#ffffff;
+    --panel-2:#f4f5f9;
+    --fg:#161922;
+    --muted:#5b6475;
+    --border:#dde1e9;
+    --accent:#d6005f;
+    --accent-dim:#ffd9e8;
+    --safe:#0f9d78;
+    --warn:#a8660a;
+    --danger:#c41e42;
+    color-scheme:light;
+  }
+}
+:root[data-theme="light"]{
+  --bg:#eef0f4;
+  --panel:#ffffff;
+  --panel-2:#f4f5f9;
+  --fg:#161922;
+  --muted:#5b6475;
+  --border:#dde1e9;
+  --accent:#d6005f;
+  --accent-dim:#ffd9e8;
+  --safe:#0f9d78;
+  --warn:#a8660a;
+  --danger:#c41e42;
+  color-scheme:light;
+}
+*{box-sizing:border-box;}
+body{
+  background:var(--bg);
+  color:var(--fg);
+  font-family:var(--font-body);
+  margin:0;
+  padding-left:max(16px, env(safe-area-inset-left,0px));
+  padding-right:max(16px, env(safe-area-inset-right,0px));
+}
+.wrap{max-width:760px;margin:0 auto;padding-block:40px 56px;}
+
+.masthead{display:flex;flex-direction:column;gap:6px;margin-bottom:28px;}
+.brand{display:flex;align-items:center;gap:10px;}
+.brand-mark{
+  width:40px;height:40px;border-radius:50%;
+  border:2px solid var(--accent);
+  display:flex;align-items:center;justify-content:center;
+  font-family:var(--font-mono);color:var(--accent);font-size:18px;
+  position:relative;flex:none;
+}
+.brand-mark::after{
+  content:"";position:absolute;width:4px;height:4px;border-radius:50%;
+  background:var(--accent);top:6px;right:8px;
+  box-shadow:0 0 6px 1px var(--accent);
+}
+.masthead h1{
+  font-family:var(--font-display);
+  font-size:clamp(28px,5vw,38px);
+  margin:0;letter-spacing:-0.01em;
+}
+.subhead{color:var(--muted);margin:0;font-size:15px;max-width:52ch;line-height:1.5;}
+
+.console{display:flex;flex-direction:column;gap:18px;}
+
+.input-panel,.readout-panel,.annotated-panel{
+  background:var(--panel);
+  border:1px solid var(--border);
+  border-radius:14px;
+  padding:20px;
+}
+.input-panel label{
+  display:block;font-family:var(--font-mono);font-size:11px;
+  letter-spacing:.08em;text-transform:uppercase;color:var(--muted);
+  margin-bottom:8px;
+}
+textarea{
+  width:100%;min-height:160px;resize:vertical;
+  background:var(--panel-2);color:var(--fg);
+  border:1px solid var(--border);border-radius:10px;
+  padding:14px;font-family:var(--font-body);font-size:15px;line-height:1.55;
+}
+textarea:focus{outline:2px solid var(--accent);outline-offset:1px;}
+.input-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px;}
+.btn{
+  font-family:var(--font-body);font-weight:600;font-size:14px;
+  padding:11px 18px;border-radius:999px;border:1px solid transparent;
+  cursor:pointer;transition:transform .15s ease, opacity .15s ease;
+}
+.btn:active{transform:scale(.97);}
+.btn.primary{background:var(--accent);color:#fff;}
+.btn.primary:hover{opacity:.92;}
+.btn.ghost{background:transparent;border-color:var(--border);color:var(--fg);}
+.btn.ghost:hover{border-color:var(--accent);color:var(--accent);}
+.meta-row{margin-top:10px;font-family:var(--font-mono);font-size:12px;color:var(--muted);}
+
+.readout-panel{display:flex;flex-wrap:wrap;gap:28px;}
+.gauge-block{flex:1 1 220px;display:flex;flex-direction:column;align-items:center;text-align:center;min-width:220px;}
+.gauge{width:100%;max-width:260px;}
+.gauge .zone{fill:none;stroke-width:14;stroke-linecap:round;}
+.needle-group{transition:transform .9s cubic-bezier(.34,1.56,.64,1);transform-origin:100px 100px;}
+.needle{stroke:var(--fg);stroke-width:3;stroke-linecap:round;}
+.pivot{fill:var(--fg);}
+.score-digits{
+  font-family:var(--font-mono);font-size:44px;font-weight:700;
+  margin-top:-18px;font-variant-numeric:tabular-nums;
+}
+.score-suffix{font-size:18px;color:var(--muted);margin-left:4px;}
+.verdict{font-family:var(--font-display);font-size:19px;margin-top:4px;}
+.verdict.safe{color:var(--safe);}
+.verdict.warn{color:var(--warn);}
+.verdict.danger{color:var(--danger);}
+.archetype{color:var(--muted);font-size:13px;margin-top:2px;min-height:16px;}
+
+.breakdown{flex:1 1 280px;min-width:240px;}
+.breakdown h2{font-family:var(--font-display);font-size:16px;margin:0 0 14px;}
+.bar-row{display:grid;grid-template-columns:1fr 2fr auto;align-items:center;gap:10px;margin-bottom:9px;}
+.bar-label{font-size:12.5px;color:var(--muted);min-width:0;}
+.bar-track{height:8px;border-radius:999px;background:var(--panel-2);overflow:hidden;}
+.bar-fill{height:100%;border-radius:999px;transition:width .7s ease;}
+.bar-pct{font-family:var(--font-mono);font-size:12px;color:var(--muted);width:3.2em;text-align:right;}
+
+.annotated-panel h2{font-family:var(--font-display);font-size:16px;margin:0 0 12px;}
+.annotated-text{
+  font-size:15px;line-height:1.7;white-space:normal;
+  background:var(--panel-2);border:1px solid var(--border);border-radius:10px;
+  padding:16px;min-width:0;overflow-wrap:anywhere;
+}
+.annotated-text mark{
+  background:transparent;color:inherit;border-radius:3px;padding:0 1px;
+  border-bottom:2px solid currentColor;
+  cursor:help;
+}
+.legend{display:flex;flex-wrap:wrap;gap:8px 14px;margin:14px 0 0;padding:0;font-size:12px;color:var(--muted);}
+.legend .chip{display:inline-flex;align-items:center;gap:6px;}
+.legend .dot{width:8px;height:8px;border-radius:50%;flex:none;}
+
+.note{margin-top:28px;color:var(--muted);font-size:12.5px;line-height:1.6;max-width:62ch;}
+.note p{margin:0;}
+
+@media (max-width:520px){
+  .bar-row{grid-template-columns:1fr 1.4fr auto;}
+}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap">
+
+<div class="wrap">
+  <header class="masthead">
+    <div class="brand">
+      <span class="brand-mark">C</span>
+      <h1>Cringeometer</h1>
+    </div>
+    <p class="subhead">Paste a LinkedIn post draft below. It gets checked against the greatest hits of LinkedIn cringe before you publish it.</p>
+  </header>
+
+  <section class="console">
+    <div class="input-panel">
+      <label for="postInput">Post draft</label>
+      <textarea id="postInput" placeholder="Paste your LinkedIn post here..."></textarea>
+      <div class="input-actions">
+        <button class="btn primary" id="analyzeBtn">Measure the cringe</button>
+        <button class="btn ghost" id="exampleCringe">Load a lunatic example</button>
+        <button class="btn ghost" id="exampleClean">Load a normal post</button>
+      </div>
+      <div class="meta-row"><span id="wordCount">0 words</span></div>
+    </div>
+
+    <div class="readout-panel" id="readoutPanel" hidden>
+      <div class="gauge-block">
+        <svg viewBox="0 0 200 110" class="gauge">
+          <path class="zone" d="M 20 100 A 80 80 0 0 1 60 29.3" stroke="var(--safe)"></path>
+          <path class="zone" d="M 60 29.3 A 80 80 0 0 1 140 29.3" stroke="var(--warn)"></path>
+          <path class="zone" d="M 140 29.3 A 80 80 0 0 1 180 100" stroke="var(--danger)"></path>
+          <g class="needle-group" id="needleGroup">
+            <line x1="100" y1="100" x2="100" y2="28" class="needle"></line>
+            <circle cx="100" cy="100" r="6" class="pivot"></circle>
+          </g>
+        </svg>
+        <div class="score-digits"><span id="scoreNum">0</span><span class="score-suffix">/100</span></div>
+        <div class="verdict" id="verdictLabel">—</div>
+        <div class="archetype" id="archetypeLabel"></div>
+      </div>
+
+      <div class="breakdown">
+        <h2>Signal breakdown</h2>
+        <div id="categoryBars"></div>
+      </div>
+    </div>
+
+    <div class="annotated-panel" id="annotatedPanel" hidden>
+      <h2>Flagged lines</h2>
+      <div class="annotated-text" id="annotatedText"></div>
+      <div class="legend" id="legendRow"></div>
+    </div>
+  </section>
+
+  <footer class="note">
+    <p>How this works: your text is checked against roughly 100 weighted patterns drawn from recurring LinkedIn-cringe tropes (think r/LinkedInLunatics) — humble brags, fake Uber-driver parables, hustle-culture slogans, engagement bait, buzzword soup, and broetry formatting — plus structural checks for emoji and hashtag overload. It runs entirely in your browser; nothing you paste is sent anywhere.</p>
+  </footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  const CATEGORIES = {
+    humbleBrag: { label:"Humble brag opener", color:"#ff6b9d", patterns:[
+      [/\bhumbled\b/gi,6],
+      [/\bhonou?red and humbled\b/gi,10],
+      [/i(?:'m| am) (?:so |incredibly |truly |beyond )?(?:grateful|blessed|honou?red) to (?:announce|share)\b/gi,9],
+      [/\bproud to (?:announce|share)\b/gi,5],
+      [/\bexcited to (?:announce|share)\b/gi,4],
+      [/\bwith (?:a |an )?(?:heavy|full) heart\b/gi,6],
+      [/\bi don'?t usually (?:post|share) (?:things like this|personal (?:stuff|things))\b/gi,8],
+      [/\bthis isn'?t (?:a |the )?(?:typical|usual) post\b/gi,6]
+    ]},
+    fakeParable: { label:"Manufactured parable", color:"#ff922b", patterns:[
+      [/\bmy (?:uber|lyft|taxi|cab) driver (?:told|taught|said|asked)\b/gi,14],
+      [/\b(?:a |the )?homeless (?:man|woman|person) (?:taught|told|said)\b/gi,14],
+      [/\bmy (?:\d+[- ]year[- ]old )?(?:daughter|son|kid|child) (?:asked|taught|said)\b/gi,11],
+      [/\b(?:the )?janitor (?:taught|told|said)\b/gi,14],
+      [/\btrue story\b/gi,4],
+      [/\bthis (?:really )?happened (?:to me )?(?:yesterday|last week|this morning)\b/gi,5],
+      [/\ba stranger (?:at|in) (?:the )?(?:airport|elevator|coffee shop|grocery store) (?:told|taught|said)\b/gi,13]
+    ]},
+    engagementBait: { label:"Engagement bait", color:"#ffd43b", patterns:[
+      [/\bagree\?/gi,6],
+      [/\bthoughts\?/gi,3],
+      [/\brepost (?:this|if)\b/gi,9],
+      [/\bwho else\b/gi,4],
+      [/\btag someone who\b/gi,9],
+      [/\bdouble tap if\b/gi,9],
+      [/\bcomment (?:"?yes"?|below) if\b/gi,7],
+      [/\bshare (?:this )?if you agree\b/gi,9],
+      [/\bsave this (?:for later|post)\b/gi,5],
+      [/\bfollow for more\b/gi,5]
+    ]},
+    hustleCulture: { label:"Hustle-culture worship", color:"#fa5252", patterns:[
+      [/\brise and grind\b/gi,9],
+      [/\bsleep (?:when|is for) (?:you'?re |i'?m )?dead\b/gi,9],
+      [/\bno days off\b/gi,7],
+      [/\b[45]\s?am club\b/gi,7],
+      [/\bhustle culture\b/gi,5],
+      [/\bthe grind (?:never stops|doesn'?t stop)\b/gi,7],
+      [/\bworked?\s?\d{2,}\s?hours? (?:a|per) (?:day|week)\b/gi,8],
+      [/\bwhile others (?:are|were) sleeping\b/gi,6]
+    ]},
+    buzzwordSoup: { label:"Corporate buzzword soup", color:"#4dabf7", patterns:[
+      [/\bsynerg(?:y|ize|istic)\b/gi,4],
+      [/\bcircle back\b/gi,4],
+      [/\bmove the needle\b/gi,4],
+      [/\bthought leader(?:ship)?\b/gi,5],
+      [/\bunlock (?:your |our )?(?:full )?potential\b/gi,5],
+      [/\blevel(?:ing)? up\b/gi,3],
+      [/\bgame[- ]changer\b/gi,4],
+      [/\bgrowth mindset\b/gi,4],
+      [/\bdisrupt(?:ive|ion|ing)?\b/gi,3],
+      [/\blow[- ]hanging fruit\b/gi,4],
+      [/\bdeep dive\b/gi,3],
+      [/\bparadigm shift\b/gi,5],
+      [/\bvalue[- ]add\b/gi,4],
+      [/\bdouble[- ]click on\b/gi,5],
+      [/\bbandwidth\b/gi,3],
+      [/\bboil the ocean\b/gi,5],
+      [/\bmove fast and break things\b/gi,5]
+    ]},
+    aiTell: { label:"Clickbait cliché", color:"#9775fa", patterns:[
+      [/\bin today'?s fast[- ]paced world\b/gi,9],
+      [/\blet that sink in\b/gi,7],
+      [/\bhere'?s the thing:?/gi,4],
+      [/\bi'?m not (?:going to|gonna) sugarcoat (?:this|it)\b/gi,6],
+      [/\bunpopular opinion:?/gi,5],
+      [/\bhot take:?/gi,4],
+      [/\bhard pill to swallow\b/gi,7],
+      [/\bnobody(?:'s| is) talking about this\b/gi,6],
+      [/\bthis is your sign\b/gi,9],
+      [/\bi was today years old\b/gi,9],
+      [/\bstop scrolling\b/gi,7],
+      [/\bread (?:that|this) again\b/gi,5]
+    ]},
+    fakeVulnerability: { label:"Fake vulnerability flex", color:"#f06595", patterns:[
+      [/\bi (?:got|was) fired\b[\s\S]{0,120}\bbest thing\b/gi,12],
+      [/\bi was (?:homeless|sleeping in my car|living (?:in|out of) my car)\b[\s\S]{0,150}\b(?:now|today) i (?:run|own|lead)\b/gi,15],
+      [/\bfrom (?:sleeping in my car|rock bottom)\b/gi,11],
+      [/\bfiled for bankruptcy\b[\s\S]{0,150}\bmillion\b/gi,11],
+      [/\bi cried in (?:the bathroom|my car)\b/gi,6],
+      [/\bhit rock bottom\b/gi,5],
+      [/\bi almost (?:quit|gave up)\b/gi,4]
+    ]},
+    mainCharacter: { label:"Main-character overreach", color:"#e64980", patterns:[
+      [/\b(?:at|during) (?:my|the) (?:father'?s|mother'?s|grandfather'?s|grandmother'?s)?\s*funeral\b[\s\S]{0,150}\b(?:closed|pitched|networked|business card|deal)\b/gi,18],
+      [/\bin (?:the )?(?:delivery room|hospital(?: room)?)\b[\s\S]{0,150}\b(?:closed (?:the )?deal|pitched|networking|business|email)\b/gi,16],
+      [/\bwhile my wife was in labor\b/gi,16],
+      [/\bchecked (?:my )?(?:emails?|linkedin)\b(?:\s+\S+){0,2}\s+(?:during|while) (?:my|the)(?:\s+\S+){0,1}\s+(?:wedding|honeymoon|surgery)\b/gi,14],
+      [/\bturned (?:my|the) (?:funeral|hospital visit|wedding) into (?:a )?networking (?:opportunity|event)\b/gi,16]
+    ]},
+    corporateSpirituality: { label:"Corporate spirituality", color:"#cc5de8", patterns:[
+      [/\bblessed\b/gi,4],
+      [/\bgrateful for (?:this|the) journey\b/gi,7],
+      [/\bmanifest(?:ing|ed|ation)?\b/gi,5],
+      [/\bthe universe (?:had other plans|aligned|conspired)\b/gi,8],
+      [/\beverything happens for a reason\b/gi,6],
+      [/\btrust the process\b/gi,4],
+      [/\bi don'?t believe in coincidences\b/gi,5]
+    ]},
+    formatting: { label:"Formatting abuse", color:"#3bc9db", patterns:[] }
+  };
+
+  const ARCHETYPES = {
+    humbleBrag:"The Humility Flex",
+    fakeParable:"The Street Philosopher",
+    engagementBait:"The Engagement Pastor",
+    hustleCulture:"The Grind Prophet",
+    buzzwordSoup:"The Buzzword Synergizer",
+    aiTell:"The Hot Take Merchant",
+    fakeVulnerability:"The Redemption Arc Narrator",
+    mainCharacter:"The Main Character",
+    corporateSpirituality:"The Manifestation Guru",
+    formatting:"The Broetry Poet"
+  };
+
+  const CAPS_WHITELIST = new Set(["CEO","CTO","CFO","COO","CMO","AI","ROI","KPI","USA","UK","UAE","LLC","LLM","API","SAAS","B2B","B2C","NASA","FAQ","FYI","ASAP","DM","PDF","Q1","Q2","Q3","Q4","RFP","HR","IT","NDA"]);
+
+  function analyzeFormatting(text){
+    let raw = 0;
+    const spans = [];
+
+    const emojiRe = /\p{Extended_Pictographic}/gu;
+    let m, emojiCount = 0;
+    while((m = emojiRe.exec(text))){
+      emojiCount++;
+      if(emojiCount > 3){
+        raw += 2;
+        spans.push({start:m.index, end:m.index+m[0].length, label:"Emoji overload"});
+      }
+    }
+
+    const hashRe = /#[A-Za-z0-9_]+/g;
+    let hashCount = 0;
+    while((m = hashRe.exec(text))){
+      hashCount++;
+      if(hashCount > 2){
+        raw += 4;
+        spans.push({start:m.index, end:m.index+m[0].length, label:"Hashtag spam"});
+      }
+    }
+
+    const capsRe = /\b[A-Z]{3,}\b/g;
+    while((m = capsRe.exec(text))){
+      if(CAPS_WHITELIST.has(m[0])) continue;
+      raw += 3;
+      spans.push({start:m.index, end:m.index+m[0].length, label:"ALL CAPS shouting"});
+    }
+
+    const lines = text.split(/\n/).map(l=>l.trim()).filter(l=>l.length>0);
+    if(lines.length >= 6){
+      const shortLines = lines.filter(l => l.split(/\s+/).length <= 8).length;
+      const ratio = shortLines / lines.length;
+      if(ratio > 0.6) raw += 10;
+      else if(ratio > 0.4) raw += 5;
+    }
+
+    const exCount = (text.match(/!/g) || []).length;
+    if(exCount > 6) raw += 6;
+    else if(exCount > 3) raw += 3;
+
+    return {raw, spans};
+  }
+
+  const CAP = 24;
+
+  function analyze(text){
+    const results = {};
+    for(const key of Object.keys(CATEGORIES)){
+      const cat = CATEGORIES[key];
+      let raw = 0;
+      const spans = [];
+      for(const [re, weight] of cat.patterns){
+        re.lastIndex = 0;
+        let m;
+        while((m = re.exec(text))){
+          raw += weight;
+          spans.push({start:m.index, end:m.index+m[0].length, catKey:key});
+          if(m[0].length === 0) re.lastIndex++;
+        }
+      }
+      results[key] = {raw, spans};
+    }
+
+    const fmt = analyzeFormatting(text);
+    results.formatting = {
+      raw: fmt.raw,
+      spans: fmt.spans.map(s => Object.assign({catKey:"formatting"}, s))
+    };
+
+    const fractions = {};
+    let sumFrac = 0, triggered = 0;
+    const keys = Object.keys(results);
+    for(const key of keys){
+      const f = Math.min(results[key].raw / CAP, 1);
+      fractions[key] = f;
+      sumFrac += f;
+      if(f > 0.15) triggered++;
+    }
+    const n = keys.length;
+    const avgFrac = sumFrac / n;
+    let total = Math.round(100 * (0.6*avgFrac + 0.4*(triggered/n)));
+    total = Math.max(0, Math.min(100, total));
+
+    let maxKey = null, maxF = 0;
+    for(const key of keys){
+      if(fractions[key] > maxF){ maxF = fractions[key]; maxKey = key; }
+    }
+    const archetype = (maxF > 0.2 && maxKey) ? ARCHETYPES[maxKey] : null;
+
+    let allSpans = [];
+    for(const key of keys) allSpans = allSpans.concat(results[key].spans);
+    allSpans.sort((a,b)=> a.start - b.start || (b.end-b.start)-(a.end-a.start));
+    const resolved = [];
+    let lastEnd = -1;
+    for(const s of allSpans){
+      if(s.start >= lastEnd){ resolved.push(s); lastEnd = s.end; }
+    }
+
+    return {fractions, total, archetype, resolved, results};
+  }
+
+  function escapeHtml(s){
+    return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  }
+
+  function buildAnnotated(text, resolved){
+    let html = "";
+    let cursor = 0;
+    for(const s of resolved){
+      html += escapeHtml(text.slice(cursor, s.start));
+      const cat = CATEGORIES[s.catKey];
+      const color = cat ? cat.color : "#3bc9db";
+      const tooltip = s.label || (cat ? cat.label : "Flagged");
+      html += '<mark style="color:' + color + '" title="' + escapeHtml(tooltip) + '">' +
+              escapeHtml(text.slice(s.start, s.end)) + '</mark>';
+      cursor = s.end;
+    }
+    html += escapeHtml(text.slice(cursor));
+    return html.replace(/\n/g, "<br>");
+  }
+
+  function verdictFor(score){
+    if(score < 16) return {text:"Refreshingly human", tone:"safe"};
+    if(score < 36) return {text:"Mild LinkedIn seasoning", tone:"safe"};
+    if(score < 56) return {text:"Cringe-adjacent", tone:"warn"};
+    if(score < 76) return {text:"Certified LinkedIn Lunatic material", tone:"danger"};
+    return {text:"r/LinkedInLunatics front page", tone:"danger"};
+  }
+
+  function animateNumber(el, to, duration){
+    const start = performance.now();
+    const from = 0;
+    function step(now){
+      const p = Math.min(1, (now-start)/duration);
+      const eased = 1 - Math.pow(1-p, 3);
+      el.textContent = Math.round(from + (to-from)*eased);
+      if(p < 1) requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  }
+
+  const postInput = document.getElementById("postInput");
+  const wordCount = document.getElementById("wordCount");
+  const analyzeBtn = document.getElementById("analyzeBtn");
+  const readoutPanel = document.getElementById("readoutPanel");
+  const annotatedPanel = document.getElementById("annotatedPanel");
+  const needleGroup = document.getElementById("needleGroup");
+  const scoreNum = document.getElementById("scoreNum");
+  const verdictLabel = document.getElementById("verdictLabel");
+  const archetypeLabel = document.getElementById("archetypeLabel");
+  const categoryBars = document.getElementById("categoryBars");
+  const annotatedText = document.getElementById("annotatedText");
+  const legendRow = document.getElementById("legendRow");
+
+  function updateWordCount(){
+    const words = postInput.value.trim().length ? postInput.value.trim().split(/\s+/).length : 0;
+    wordCount.textContent = words + (words===1 ? " word" : " words");
+  }
+
+  function runAnalysis(){
+    const text = postInput.value;
+    if(!text.trim()){
+      postInput.focus();
+      return;
+    }
+    const {fractions, total, archetype, resolved} = analyze(text);
+
+    readoutPanel.hidden = false;
+    annotatedPanel.hidden = false;
+
+    const rotateDeg = -90 + (total/100)*180;
+    needleGroup.style.transform = "rotate(" + rotateDeg + "deg)";
+    animateNumber(scoreNum, total, 700);
+
+    const v = verdictFor(total);
+    verdictLabel.textContent = v.text;
+    verdictLabel.className = "verdict " + v.tone;
+    archetypeLabel.textContent = archetype ? "Dominant type: " + archetype : "";
+
+    categoryBars.innerHTML = "";
+    const legendKeys = [];
+    for(const key of Object.keys(CATEGORIES)){
+      const cat = CATEGORIES[key];
+      const pct = Math.round((fractions[key]||0)*100);
+      if(pct > 15) legendKeys.push(key);
+      const row = document.createElement("div");
+      row.className = "bar-row";
+      row.innerHTML =
+        '<span class="bar-label">' + cat.label + '</span>' +
+        '<div class="bar-track"><div class="bar-fill" style="width:' + pct + '%;background:' + cat.color + '"></div></div>' +
+        '<span class="bar-pct">' + pct + '%</span>';
+      categoryBars.appendChild(row);
+    }
+
+    annotatedText.innerHTML = buildAnnotated(text, resolved) || "<em>Nothing flagged.</em>";
+
+    legendRow.innerHTML = legendKeys.length ? "" : '<span>No major cringe signals detected.</span>';
+    for(const key of legendKeys){
+      const cat = CATEGORIES[key];
+      const chip = document.createElement("span");
+      chip.className = "chip";
+      chip.innerHTML = '<span class="dot" style="background:' + cat.color + '"></span>' + cat.label;
+      legendRow.appendChild(chip);
+    }
+  }
+
+  const CRINGE_EXAMPLE = "I don't usually share personal things, but I'm incredibly humbled and proud to announce a milestone I never saw coming. 🙏\n\nMy Uber driver asked me where I was headed.\n\nI told him: \"To close the biggest deal of my career.\"\n\nHe looked at me in the mirror and said, \"Son, the real deal is the one you make with yourself every morning.\"\n\nI sat in silence for the rest of the ride.\n\n3 years ago I was sleeping in my car.\nToday I run a 7-figure consultancy.\n\nNobody is talking about this, but hustle culture isn't the problem. Comfort is.\n\nRise and grind. 🚀🔥\n\nSleep when you're dead.\n\nNo days off!\n\nThis is a total game-changer. Time to unlock your full potential and really move the needle.\n\nI even checked my LinkedIn messages during my own wedding reception.\n\nThe universe had other plans, and I'm here for it.\n\nThis is your sign to stop making excuses and start LEVELING UP!\n\nLet that sink in.\n\nAgree? 👇\nTag someone who needs to hear this. 🔥💯\n\n#motivation #grindset #hustle #leadership #blessed #entrepreneur";
+
+  const CLEAN_EXAMPLE = "We just wrapped up a six-month migration project for one of our enterprise clients, moving their core systems from an on-prem data center to Azure.\n\nA few things stood out:\n- Clear ownership on both sides kept the timeline realistic\n- Weekly syncs caught issues before they became blockers\n- The client's internal team learned the new stack well enough to take over support themselves\n\nThanks to everyone on the delivery team for the work. Happy to share more detail if anyone's planning a similar migration and wants to compare notes.";
+
+  analyzeBtn.addEventListener("click", runAnalysis);
+  postInput.addEventListener("input", updateWordCount);
+  document.getElementById("exampleCringe").addEventListener("click", function(){
+    postInput.value = CRINGE_EXAMPLE;
+    updateWordCount();
+    runAnalysis();
+  });
+  document.getElementById("exampleClean").addEventListener("click", function(){
+    postInput.value = CLEAN_EXAMPLE;
+    updateWordCount();
+    runAnalysis();
+  });
+
+  updateWordCount();
+})();
+</script>
