@@ -53,7 +53,9 @@
 }
 *{box-sizing:border-box;}
 body{
-  background:var(--bg);
+  background-color:var(--bg);
+  background-image:radial-gradient(circle, var(--border) 1px, transparent 1.6px);
+  background-size:24px 24px;
   color:var(--fg);
   font-family:var(--font-body);
   margin:0;
@@ -62,9 +64,13 @@ body{
 }
 .wrap{max-width:760px;margin:0 auto;padding-block:40px 56px;}
 
-.masthead{display:flex;flex-direction:column;gap:6px;margin-bottom:28px;}
-.brand{display:flex;align-items:center;gap:10px;}
-.brand-mark{width:46px;height:40px;flex:none;}
+.masthead{display:grid;grid-template-columns:auto 1fr;column-gap:14px;row-gap:5px;margin-bottom:30px;align-items:start;}
+.brand-mark{grid-column:1;grid-row:1 / span 2;width:46px;height:40px;flex:none;margin-top:3px;}
+.title-col{grid-column:2;grid-row:1;}
+.kicker{
+  font-family:var(--font-mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--accent);margin:0 0 3px;
+}
 .jester .bell{transform-box:fill-box;transform-origin:center;animation:bellSwing 1.6s ease-in-out infinite;}
 .jester .bell.b2{animation-delay:.25s;}
 .jester .bell.b3{animation-delay:.5s;}
@@ -79,16 +85,21 @@ body{
   font-size:clamp(28px,5vw,38px);
   margin:0;letter-spacing:-0.01em;
 }
-.subhead{color:var(--muted);margin:0;font-size:15px;max-width:52ch;line-height:1.5;}
+.subhead{grid-column:2;grid-row:2;color:var(--muted);margin:0;font-size:15px;max-width:48ch;line-height:1.5;}
 
 .console{display:flex;flex-direction:column;gap:18px;}
 
 .input-panel,.readout-panel,.annotated-panel,.note{
   background:var(--panel);
   border:1px solid var(--border);
-  border-radius:14px;
+  border-top:3px solid var(--panel-accent, var(--border));
+  border-radius:10px;
   padding:20px;
 }
+.input-panel{--panel-accent:var(--mascot-blue);}
+.readout-panel{--panel-accent:var(--accent);}
+.annotated-panel{--panel-accent:var(--warn);}
+.note{--panel-accent:var(--muted);}
 .input-panel label{
   display:block;font-family:var(--font-mono);font-size:11px;
   letter-spacing:.08em;text-transform:uppercase;color:var(--muted);
@@ -104,17 +115,26 @@ textarea:focus{outline:2px solid var(--accent);outline-offset:1px;}
 .input-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px;}
 .btn{
   font-family:var(--font-body);font-weight:600;font-size:14px;
-  padding:11px 18px;border-radius:999px;border:1px solid transparent;
-  cursor:pointer;transition:transform .15s ease, opacity .15s ease;
+  padding:11px 18px;border-radius:8px;border:1px solid transparent;
+  cursor:pointer;transition:transform .12s ease, opacity .15s ease, box-shadow .12s ease;
 }
-.btn:active{transform:scale(.97);}
-.btn.primary{background:var(--accent);color:#fff;}
-.btn.primary:hover{opacity:.92;}
+.btn.primary{background:var(--accent);color:#fff;box-shadow:0 2px 0 var(--accent-dim);}
+.btn.primary:hover{opacity:.94;}
+.btn.primary:active{transform:translateY(2px);box-shadow:0 0 0 var(--accent-dim);}
 .btn.ghost{background:transparent;border-color:var(--border);color:var(--fg);}
 .btn.ghost:hover{border-color:var(--accent);color:var(--accent);}
+.btn.ghost:active{transform:translateY(1px);}
 .meta-row{margin-top:10px;font-family:var(--font-mono);font-size:12px;color:var(--muted);}
 
-.readout-panel{display:flex;flex-wrap:wrap;gap:28px;}
+.readout-panel{
+  display:flex;flex-wrap:wrap;gap:28px;position:relative;
+  background-image:
+    radial-gradient(circle 2.5px at 13px 13px, var(--border) 99%, transparent 100%),
+    radial-gradient(circle 2.5px at calc(100% - 13px) 13px, var(--border) 99%, transparent 100%),
+    radial-gradient(circle 2.5px at 13px calc(100% - 13px), var(--border) 99%, transparent 100%),
+    radial-gradient(circle 2.5px at calc(100% - 13px) calc(100% - 13px), var(--border) 99%, transparent 100%);
+}
+.gauge-label{font-family:var(--font-mono);font-size:9px;fill:var(--muted);}
 .gauge-block{flex:1 1 220px;display:flex;flex-direction:column;align-items:center;text-align:center;min-width:220px;}
 .gauge{width:100%;max-width:260px;}
 .gauge .zone{fill:none;stroke-width:14;stroke-linecap:round;}
@@ -136,8 +156,8 @@ textarea:focus{outline:2px solid var(--accent);outline-offset:1px;}
 .breakdown h2{font-family:var(--font-display);font-size:16px;margin:0 0 14px;}
 .bar-row{display:grid;grid-template-columns:1fr 2fr auto;align-items:center;gap:10px;margin-bottom:9px;}
 .bar-label{font-size:12.5px;color:var(--muted);min-width:0;}
-.bar-track{height:8px;border-radius:999px;background:var(--panel-2);overflow:hidden;}
-.bar-fill{height:100%;border-radius:999px;transition:width .7s ease;}
+.bar-track{height:10px;border-radius:3px;background:var(--panel-2);overflow:hidden;}
+.bar-fill{height:100%;border-radius:3px;transition:width .7s ease;}
 .bar-pct{font-family:var(--font-mono);font-size:12px;color:var(--muted);width:3.2em;text-align:right;}
 
 .annotated-panel h2{font-family:var(--font-display);font-size:16px;margin:0 0 12px;}
@@ -158,13 +178,15 @@ textarea:focus{outline:2px solid var(--accent);outline-offset:1px;}
 .note h2{font-family:var(--font-display);font-size:16px;margin:0 0 10px;}
 .note p{margin:0;color:var(--muted);font-size:13px;line-height:1.65;}
 
+.serial{margin:18px 0 0;text-align:center;font-family:var(--font-mono);font-size:10px;letter-spacing:.12em;color:var(--border);}
+
 @media (max-width:520px){
   .bar-row{grid-template-columns:1fr 1.4fr auto;}
+  .masthead{grid-template-columns:auto 1fr;}
 }
 </style>
 <div class="wrap">
   <header class="masthead">
-    <div class="brand">
       <svg class="brand-mark jester" viewBox="0 0 64 56" aria-hidden="true">
         <path class="hat" d="M14 50 C8 38 9 22 20 13 C23 24 22 38 23 50 Z" fill="var(--mascot-blue)"></path>
         <path class="hat" d="M24 50 C22 34 28 16 38 9 C39 24 34 40 33 50 Z" fill="var(--accent)"></path>
@@ -174,8 +196,10 @@ textarea:focus{outline:2px solid var(--accent);outline-offset:1px;}
         <circle class="bell b2" cx="38" cy="8" r="3.4" fill="var(--mascot-blue)"></circle>
         <circle class="bell b3" cx="54" cy="14" r="3.4" fill="var(--accent)"></circle>
       </svg>
-      <h1>Cringeometer</h1>
-    </div>
+      <div class="title-col">
+        <p class="kicker">Post diagnostic · Model CR-100</p>
+        <h1>Cringeometer</h1>
+      </div>
     <p class="subhead">Paste a LinkedIn post draft below. It gets checked against the greatest hits of LinkedIn cringe before you publish it.</p>
   </header>
 
@@ -193,10 +217,17 @@ textarea:focus{outline:2px solid var(--accent);outline-offset:1px;}
 
     <div class="readout-panel" id="readoutPanel" hidden>
       <div class="gauge-block">
-        <svg viewBox="0 0 200 110" class="gauge">
+        <svg viewBox="0 0 200 120" class="gauge">
           <path class="zone" d="M 20 100 A 80 80 0 0 1 60 29.3" stroke="var(--safe)"></path>
           <path class="zone" d="M 60 29.3 A 80 80 0 0 1 140 29.3" stroke="var(--warn)"></path>
           <path class="zone" d="M 140 29.3 A 80 80 0 0 1 180 100" stroke="var(--danger)"></path>
+          <g stroke="var(--muted)" stroke-width="1.5" opacity=".5">
+            <line x1="65" y1="39.4" x2="54" y2="20.3"></line>
+            <line x1="135" y1="39.4" x2="146" y2="20.3"></line>
+          </g>
+          <text x="9" y="114" class="gauge-label" text-anchor="start">0</text>
+          <text x="100" y="7" class="gauge-label" text-anchor="middle">50</text>
+          <text x="191" y="114" class="gauge-label" text-anchor="end">100</text>
           <g class="needle-group" id="needleGroup">
             <line x1="100" y1="100" x2="100" y2="28" class="needle"></line>
             <circle cx="100" cy="100" r="6" class="pivot"></circle>
@@ -224,6 +255,8 @@ textarea:focus{outline:2px solid var(--accent);outline-offset:1px;}
       <p>Your text is checked against roughly 100 weighted patterns drawn from recurring LinkedIn-cringe tropes (think r/LinkedInLunatics) — humble brags, fake Uber-driver parables, hustle-culture slogans, engagement bait, buzzword soup, and broetry formatting — plus structural checks for emoji and hashtag overload. It runs entirely in your browser; nothing you paste is sent anywhere.</p>
     </div>
   </section>
+
+  <p class="serial">Cringeometer · Model CR-100 · Rev 3</p>
 </div>
 
 <script>
@@ -540,7 +573,7 @@ textarea:focus{outline:2px solid var(--accent);outline-offset:1px;}
       row.className = "bar-row";
       row.innerHTML =
         '<span class="bar-label">' + cat.label + '</span>' +
-        '<div class="bar-track"><div class="bar-fill" style="width:' + pct + '%;background:' + cat.color + '"></div></div>' +
+        '<div class="bar-track"><div class="bar-fill" style="width:' + pct + '%;background:repeating-linear-gradient(90deg,' + cat.color + ' 0 5px,transparent 5px 7px)"></div></div>' +
         '<span class="bar-pct">' + pct + '%</span>';
       categoryBars.appendChild(row);
     }
