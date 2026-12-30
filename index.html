@@ -15,9 +15,10 @@
   --safe:#2dd4a7;
   --warn:#ffb020;
   --danger:#ff4d6d;
-  --font-display:'Space Grotesk',sans-serif;
-  --font-body:'Inter',sans-serif;
-  --font-mono:'JetBrains Mono',monospace;
+  --font-display:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  --font-body:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  --font-mono:ui-monospace,"SF Mono","SFMono-Regular",Menlo,Monaco,Consolas,monospace;
+  --mascot-blue:#2f6fed;
   color-scheme:dark;
 }
 @media (prefers-color-scheme: light){
@@ -63,17 +64,15 @@ body{
 
 .masthead{display:flex;flex-direction:column;gap:6px;margin-bottom:28px;}
 .brand{display:flex;align-items:center;gap:10px;}
-.brand-mark{
-  width:40px;height:40px;border-radius:50%;
-  border:2px solid var(--accent);
-  display:flex;align-items:center;justify-content:center;
-  font-family:var(--font-mono);color:var(--accent);font-size:18px;
-  position:relative;flex:none;
-}
-.brand-mark::after{
-  content:"";position:absolute;width:4px;height:4px;border-radius:50%;
-  background:var(--accent);top:6px;right:8px;
-  box-shadow:0 0 6px 1px var(--accent);
+.brand-mark{width:46px;height:40px;flex:none;}
+.jester .bell{transform-box:fill-box;transform-origin:center;animation:bellSwing 1.6s ease-in-out infinite;}
+.jester .bell.b2{animation-delay:.25s;}
+.jester .bell.b3{animation-delay:.5s;}
+.jester .hat{transform-box:fill-box;transform-origin:50% 100%;animation:hatTilt 3.4s ease-in-out infinite;}
+@keyframes hatTilt{0%,100%{transform:rotate(-4deg);}50%{transform:rotate(4deg);}}
+@keyframes bellSwing{0%,100%{transform:translateY(0) scale(1);}50%{transform:translateY(-2.5px) scale(1.12);}}
+@media (prefers-reduced-motion: reduce){
+  .jester .hat,.jester .bell{animation:none;}
 }
 .masthead h1{
   font-family:var(--font-display);
@@ -84,7 +83,7 @@ body{
 
 .console{display:flex;flex-direction:column;gap:18px;}
 
-.input-panel,.readout-panel,.annotated-panel{
+.input-panel,.readout-panel,.annotated-panel,.note{
   background:var(--panel);
   border:1px solid var(--border);
   border-radius:14px;
@@ -156,19 +155,25 @@ textarea:focus{outline:2px solid var(--accent);outline-offset:1px;}
 .legend .chip{display:inline-flex;align-items:center;gap:6px;}
 .legend .dot{width:8px;height:8px;border-radius:50%;flex:none;}
 
-.note{margin-top:28px;color:var(--muted);font-size:12.5px;line-height:1.6;max-width:62ch;}
-.note p{margin:0;}
+.note h2{font-family:var(--font-display);font-size:16px;margin:0 0 10px;}
+.note p{margin:0;color:var(--muted);font-size:13px;line-height:1.65;}
 
 @media (max-width:520px){
   .bar-row{grid-template-columns:1fr 1.4fr auto;}
 }
 </style>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap">
-
 <div class="wrap">
   <header class="masthead">
     <div class="brand">
-      <span class="brand-mark">C</span>
+      <svg class="brand-mark jester" viewBox="0 0 64 56" aria-hidden="true">
+        <path class="hat" d="M14 50 C8 38 9 22 20 13 C23 24 22 38 23 50 Z" fill="var(--mascot-blue)"></path>
+        <path class="hat" d="M24 50 C22 34 28 16 38 9 C39 24 34 40 33 50 Z" fill="var(--accent)"></path>
+        <path class="hat" d="M34 50 C36 34 43 16 54 15 C52 29 46 42 44 50 Z" fill="var(--mascot-blue)"></path>
+        <path d="M12 51 Q32 43 56 51" stroke="var(--fg)" stroke-width="2" stroke-linecap="round" fill="none" opacity=".3"></path>
+        <circle class="bell b1" cx="20" cy="12" r="3.4" fill="var(--accent)"></circle>
+        <circle class="bell b2" cx="38" cy="8" r="3.4" fill="var(--mascot-blue)"></circle>
+        <circle class="bell b3" cx="54" cy="14" r="3.4" fill="var(--accent)"></circle>
+      </svg>
       <h1>Cringeometer</h1>
     </div>
     <p class="subhead">Paste a LinkedIn post draft below. It gets checked against the greatest hits of LinkedIn cringe before you publish it.</p>
@@ -213,11 +218,12 @@ textarea:focus{outline:2px solid var(--accent);outline-offset:1px;}
       <div class="annotated-text" id="annotatedText"></div>
       <div class="legend" id="legendRow"></div>
     </div>
-  </section>
 
-  <footer class="note">
-    <p>How this works: your text is checked against roughly 100 weighted patterns drawn from recurring LinkedIn-cringe tropes (think r/LinkedInLunatics) — humble brags, fake Uber-driver parables, hustle-culture slogans, engagement bait, buzzword soup, and broetry formatting — plus structural checks for emoji and hashtag overload. It runs entirely in your browser; nothing you paste is sent anywhere.</p>
-  </footer>
+    <div class="note">
+      <h2>How this works</h2>
+      <p>Your text is checked against roughly 100 weighted patterns drawn from recurring LinkedIn-cringe tropes (think r/LinkedInLunatics) — humble brags, fake Uber-driver parables, hustle-culture slogans, engagement bait, buzzword soup, and broetry formatting — plus structural checks for emoji and hashtag overload. It runs entirely in your browser; nothing you paste is sent anywhere.</p>
+    </div>
+  </section>
 </div>
 
 <script>
